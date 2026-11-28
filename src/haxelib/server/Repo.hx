@@ -130,9 +130,6 @@ class Repo implements SiteApi {
 
 		var u = new User();
 		u.name = name;
-		// keep the legacy field populated
-		// otherwise it defaults to "" and an empty password would be accepted
-		u.pass = pass;
 		u.email = mail;
 		u.fullname = fullname;
 		setPassword(u,pass);
@@ -154,27 +151,17 @@ class Repo implements SiteApi {
 	}
 
 	static function verifyPassword(user:User, password:String):Bool {
-		if (user.pass2 != null) {
-			return Hashing.verify(user.pass2, password);
-		}
-
-		if (user.pass != password) {
+		if (user.pass2 == null) {
 			// compute dummy hash to prevent time based attacks
 			Hashing.verify(Hashing.DUMMY_HASH, password);
 			return false;
 		}
-
-		setPassword(user, password);
-		user.update();
-		return true;
+		return Hashing.verify(user.pass2, password);
 	}
 
 	public function checkPassword( user : String, pass : String ) : Bool {
-		Manager.cnx.startTransaction();
 		final u = User.manager.search({ name : user }).first();
-		final verified = u != null && verifyPassword(u, pass);
-		Manager.cnx.commit();
-		return verified;
+		return u != null && verifyPassword(u, pass);
 	}
 
 	public function getSubmitId() : String {

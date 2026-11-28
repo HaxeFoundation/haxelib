@@ -31,7 +31,6 @@ class User extends Object {
 	public var name : String;
 	public var fullname : String;
 	public var email : String;
-	public var pass : String;
 	public var pass2 : Null<String>;
 
 }
