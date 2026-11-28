@@ -426,31 +426,6 @@ haxelib-server-api:
     RUN haxe server_api.hxml
     SAVE ARTIFACT www/api/3.0/index.n AS LOCAL www/api/3.0/index.n
 
-haxelib-server-backfill-pass2:
-    FROM +haxelib-server-builder
-    COPY server_backfill_pass2.hxml .
-    COPY src src
-    RUN haxe server_backfill_pass2.hxml
-    SAVE ARTIFACT bin/backfill_pass2.n
-
-# Fills in User.pass2 in the database, see src/haxelib/server/BackfillPass2.hx.
-# Port-forward the database first (see skeema/.skeema), then run:
-#   earthly --secret HAXELIB_DB_USER --secret HAXELIB_DB_PASS +backfill-pass2 --DRY_RUN=false
-# Without --DRY_RUN=false it only reports what it would do.
-backfill-pass2:
-    FROM +argon2-ndll
-    COPY +argon2-ndll/argon2.ndll /usr/local/lib/neko/
-    COPY +haxelib-server-backfill-pass2/backfill_pass2.n .
-    # host.docker.internal points to the localhost of the host, where `kubectl port-forward` listens
-    ARG HAXELIB_DB_HOST=host.docker.internal
-    ARG HAXELIB_DB_PORT=3306
-    ARG HAXELIB_DB_NAME=haxelib
-    ARG DRY_RUN=true
-    RUN --no-cache \
-        --secret HAXELIB_DB_USER=+secrets/HAXELIB_DB_USER \
-        --secret HAXELIB_DB_PASS=+secrets/HAXELIB_DB_PASS \
-        neko backfill_pass2.n
-
 haxelib-server-www-js:
     FROM +devcontainer-base
     RUN curl -fsSLO --retry 3 https://stackpath.bootstrapcdn.com/twitter-bootstrap/2.3.1/js/bootstrap.min.js

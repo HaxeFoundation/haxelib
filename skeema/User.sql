@@ -3,7 +3,7 @@ CREATE TABLE `User` (
   `name` mediumtext NOT NULL,
   `fullname` mediumtext NOT NULL,
   `email` mediumtext NOT NULL,
-  `pass` mediumtext NOT NULL,
+  `pass` mediumtext,
   `pass2` mediumtext,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
