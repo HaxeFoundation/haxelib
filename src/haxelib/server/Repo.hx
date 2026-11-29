@@ -197,17 +197,18 @@ class Repo implements SiteApi {
 			function(path):String {
 				var fileStat = try sys.FileSystem.stat(path) catch ( e :Dynamic ) throw "Invalid file id #"+id;
 				neko.Web.logMessage("processSubmit " + id + " " + path + " " + fileStat.size);
-				var file = try sys.io.File.read(path,true) catch( e : Dynamic ) throw "Invalid file id #"+id;
-				var zip = try haxe.zip.Reader.readZip(file) catch( e : Dynamic ) { file.close(); #if neko neko.Lib.rethrow(e); #else throw e; #end };
-				file.close();
-				neko.Web.logMessage("processSubmit " + id + " readZip completed");
+				// only the central directory is read into memory, entries are read on demand
+				var zip = ZipFile.open(path);
+				// clients read the local file headers, so make sure they agree with the central directory
+				zip.verifyLocalHeaders();
+				neko.Web.logMessage("processSubmit " + id + " zip opened");
 
-				var infos = Data.readDataFromZip(zip,CheckData);
+				var infos = Data.readDataFromZip(zip.entries, CheckData, zip.read);
 				neko.Web.logMessage("processSubmit " + id + " readDataFromZip completed");
 
-				Data.checkDisallowedFiles(zip);
-				Data.checkClassPath(zip, infos);
-				Data.checkDocumentation(zip, infos);
+				Data.checkDisallowedFiles(zip.entries);
+				Data.checkClassPath(zip.entries, infos);
+				Data.checkDocumentation(zip.entries, infos, zip.read);
 
 				neko.Web.logMessage("processSubmit " + id + " metadata validation completed");
 
@@ -342,7 +343,7 @@ class Repo implements SiteApi {
 
 				// update documentation
 				var doc = null;
-				var docXML = Data.readDoc(zip);
+				var docXML = Data.readDoc(zip.entries, zip.read);
 				if( docXML != null ) {
 					try {
 						var p = new haxe.rtti.XmlParser();

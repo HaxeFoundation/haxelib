@@ -36,7 +36,6 @@ class ProjectControllerTest extends BuddySuite {
 		}) );
 		mockApi.readContentFromZip(cast anyString, cast anyString, cast anyString).returns( Success(Some("content")) );
 		mockApi.readBytesFromZip(cast anyString, cast anyString, cast anyString).returns( Success(Some(Bytes.ofString(""))) );
-		mockApi.getInfoForPath(cast anyString, cast anyString, cast anyString).returns( Success(Binary(12)) );
 
 		describe("When I view a project", {
 			it("Should show the project view for the latest version", function (done) {
