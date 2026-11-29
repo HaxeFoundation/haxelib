@@ -25,6 +25,7 @@ package haxelib;
 **/
 
 import haxe.ds.Option;
+import haxe.io.Bytes;
 import haxe.zip.Reader;
 import haxe.zip.Entry;
 import haxe.Json;
@@ -272,16 +273,24 @@ class Data {
 				Some(best);
 	}
 
-	/** Returns the documentation file contents within `zip`, or `null` if it none is found. **/
-	public static function readDoc( zip : List<Entry> ) : Null<String>
+	/**
+		Returns the documentation file contents within `zip`, or `null` if none is found.
+
+		`unzip` reads the content of an entry. It defaults to `haxe.zip.Reader.unzip`.
+	**/
+	public static function readDoc( zip : List<Entry>, ?unzip : Entry->Bytes ) : Null<String>
 		return switch topmost(zip, fileNamed(DOCXML)) {
-			case Some(f): Reader.unzip(f).toString();
+			case Some(f): (unzip != null ? unzip : Reader.unzip)(f).toString();
 			case None: null;
 		}
 
-	/** Retrieves the haxelib.json data from `zip`, validating it according to `check`. **/
-	public static function readDataFromZip( zip : List<Entry>, check : CheckLevel ) : Infos
-		return readData(Reader.unzip(getJson(zip)).toString(), check);
+	/**
+		Retrieves the haxelib.json data from `zip`, validating it according to `check`.
+
+		`unzip` reads the content of an entry. It defaults to `haxe.zip.Reader.unzip`.
+	**/
+	public static function readDataFromZip( zip : List<Entry>, check : CheckLevel, ?unzip : Entry->Bytes ) : Infos
+		return readData((unzip != null ? unzip : Reader.unzip)(getJson(zip)).toString(), check);
 
 	/** Throws an exception if the classpath in `infos` does not exist in `zip`. **/
 	public static function checkClassPath( zip : List<Entry>, infos : Infos ) {
@@ -297,9 +306,14 @@ class Data {
 		}
 	}
 
-	/** Throws an exception if files referenced in `documentation` field of an `infos` do not exist or are invalid **/
-	public static function checkDocumentation( zip : List<Entry>, infos : Infos ) {
+	/**
+		Throws an exception if files referenced in `documentation` field of an `infos` do not exist or are invalid
+
+		`unzip` reads the content of an entry. It defaults to `haxe.zip.Reader.unzip`.
+	**/
+	public static function checkDocumentation( zip : List<Entry>, infos : Infos, ?unzip : Entry->Bytes ) {
 		if (infos.documentation == null) return;
+		if (unzip == null) unzip = Reader.unzip;
 
 		var hasDefines = infos.documentation.defines != null;
 		var hasMetadata = infos.documentation.metadata != null;
@@ -315,7 +329,7 @@ class Data {
 			if (hasDefines && StringTools.startsWith(f.fileName, definesPath)) {
 				definesFound = true;
 				try {
-					var jsondata = Reader.unzip(f).toString();
+					var jsondata = unzip(f).toString();
 					var defines:Array<DefineDocumentation> = Json.parse(jsondata);
 					Validator.validate(defines);
 				} catch (_:Dynamic) {
@@ -324,7 +338,7 @@ class Data {
 			} else if (hasMetadata && StringTools.startsWith(f.fileName, metadataPath)) {
 				metadataFound = true;
 				try {
-					var jsondata = Reader.unzip(f).toString();
+					var jsondata = unzip(f).toString();
 					var metas:Array<MetadataDocumentation> = Json.parse(jsondata);
 					Validator.validate(metas);
 				} catch (_:Dynamic) {

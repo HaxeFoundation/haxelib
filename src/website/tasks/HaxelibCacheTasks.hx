@@ -21,8 +21,6 @@ class HaxelibCacheTasks extends UFTaskSet {
 	public function clearZipCache( project:String, version:String ) {
 		var namespaces = ProjectApi.cacheNames;
 		var prefix = '$project:$version:%';
-		api.clearItemLike( namespaces.info, prefix );
-		api.clearItemLike( namespaces.dirListing, prefix );
 		api.clearItemLike( namespaces.fileBytes, prefix );
 		api.clearItemLike( RequestCacheMiddleware.namespace, '/p/$project/%' );
 	}

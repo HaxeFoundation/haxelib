@@ -105,8 +105,6 @@ devcontainer-base:
             mercurial \
         && add-apt-repository ppa:git-core/ppa \
         && apt-get install -y git \
-        && curl -sL --retry 3 https://deb.nodesource.com/setup_18.x | bash - \
-        && apt-get install -y nodejs=18.* \
         # Install mysql-client (only available for amd64)
         # https://github.com/docker-library/mysql/blob/master/5.7/Dockerfile.debian
         && if [ "$TARGETARCH" = "amd64" ]; then \
@@ -130,10 +128,6 @@ devcontainer-base:
     RUN mkdir -p /usr/share/haxe/
     COPY +haxe/std /usr/share/haxe/std
     RUN haxe --version
-
-    ENV YARN_CACHE_FOLDER=/yarn
-    RUN mkdir -m 777 "$YARN_CACHE_FOLDER"
-    RUN npm install -g yarn
 
     # Switch back to dialog for any ad-hoc use of apt-get
     ENV DEBIAN_FRONTEND=
@@ -250,25 +244,6 @@ haxelib-deps:
     RUN haxelib install /tmp/aws-sdk-neko.zip && rm /tmp/aws-sdk-neko.zip
     SAVE ARTIFACT haxelib_global
 
-node-modules-prod:
-    FROM +devcontainer-base
-    USER $USERNAME
-    COPY --chown=$USER_UID:$USER_GID package.json yarn.lock .
-    RUN yarn --production
-    SAVE ARTIFACT node_modules
-
-node-modules-dev:
-    FROM +node-modules-prod
-    RUN yarn
-    SAVE ARTIFACT node_modules
-
-dts2hx-externs:
-    FROM +node-modules-dev
-    USER $USERNAME
-    COPY --chown=$USER_UID:$USER_GID generate_extern.sh .
-    RUN bash generate_extern.sh
-    SAVE ARTIFACT lib/dts2hx-generated
-
 devcontainer:
     FROM +devcontainer-base
 
@@ -293,10 +268,6 @@ devcontainer:
 
     RUN mise install --locked
 
-    COPY --chown=$USER_UID:$USER_GID +node-modules-dev/node_modules node_modules
-    VOLUME /workspace/node_modules
-    COPY --chown=$USER_UID:$USER_GID +dts2hx-externs/dts2hx-generated lib/dts2hx-generated
-    VOLUME /workspace/lib/dts2hx-generated
     COPY --chown=$USER_UID:$USER_GID +haxelib-deps/haxelib_global haxelib_global
     VOLUME /workspace/haxelib_global
 
@@ -378,8 +349,6 @@ haxelib-server-builder:
     WORKDIR /workspace
     COPY lib/record-macros lib/record-macros
     COPY lib/argon2 lib/argon2
-    COPY --chown=$USER_UID:$USER_GID +node-modules-dev/node_modules node_modules
-    COPY --chown=$USER_UID:$USER_GID +dts2hx-externs/dts2hx-generated lib/dts2hx-generated
     COPY --chown=$USER_UID:$USER_GID +haxelib-deps/haxelib_global haxelib_global
     # haxelib from haxe 3.4 is case-sensitive
     RUN mv haxelib_global/pbkdf2 haxelib_global/PBKDF2
@@ -564,7 +533,6 @@ ci-runner:
 ci-tests:
     FROM +devcontainer
     COPY hx3compat hx3compat
-    COPY lib/node-sys-db lib/node-sys-db
     COPY lib/record-macros lib/record-macros
     COPY lib/argon2 lib/argon2
     COPY +argon2-ndll/argon2.ndll argon2.ndll
