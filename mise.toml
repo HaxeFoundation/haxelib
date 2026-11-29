@@ -14,3 +14,4 @@ opentofu = "1.13"
 
 [env]
 KUBECONFIG = "{{config_root}}/terraform/kubeconfig_do"
+RCLONE_CONFIG = "{{config_root}}/.devcontainer/rclone/rclone.conf"
