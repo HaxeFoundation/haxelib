@@ -42,11 +42,22 @@ resource "kubernetes_cron_job_v1" "mysqldump" {
               args = [
                 "bash", "-c", <<-EOF
                     set -exo pipefail
-                    mysqldump \
-                        --defaults-extra-file="/mysqldump-config/mysql.config" \
-                        --set-gtid-purged=OFF \
-                        --single-transaction \
-                        haxelib \
+                    {
+                        # everything except the cache table
+                        mysqldump \
+                            --defaults-extra-file="/mysqldump-config/mysql.config" \
+                            --set-gtid-purged=OFF \
+                            --single-transaction \
+                            --ignore-table=haxelib.DBCacheItem \
+                            haxelib
+                        # structure only for the cache table
+                        mysqldump \
+                            --defaults-extra-file="/mysqldump-config/mysql.config" \
+                            --set-gtid-purged=OFF \
+                            --single-transaction \
+                            --no-data \
+                            haxelib DBCacheItem
+                    } \
                         | gzip -c \
                         | rclone rcat "do:${digitalocean_spaces_bucket.haxelib.name}/mysqldump/haxelib_$(date +%Y-%m-%d_%H-%M-%S).sql.gz"
                 EOF
