@@ -115,7 +115,7 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
           }
           env {
             name  = "HAXELIB_S3BUCKET_MOUNTED_PATH"
-            value = "/var/haxelib-s3fs"
+            value = "/var/haxelib-s3fs/bucket"
           }
 
           env {
@@ -204,8 +204,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
         container {
           image = "haxe/s3fs:latest"
           name  = "s3fs"
+          # Mount the bucket in a subdirectory of the emptyDir, not on the emptyDir itself.
+          # kubelet periodically walks emptyDirs to measure their disk usage, skipping directories on other devices.
+          # With the bucket mounted on the emptyDir root, the walk went through the whole bucket,
+          # costing ~20k ListObjects (R2 Class A operations) per day per mount.
           command = [
-            "s3fs", each.value.HAXELIB_S3BUCKET, "/var/s3fs",
+            "sh", "-c", "mkdir -p \"$2\" && exec s3fs \"$@\"", "sh",
+            each.value.HAXELIB_S3BUCKET, "/var/s3fs/bucket",
             "-f",
             "-o", "url=${each.value.bucket_gateway_url}",
             "-o", "use_path_request_style",
