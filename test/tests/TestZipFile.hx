@@ -22,6 +22,8 @@ private typedef TestFile = {
 	?localName:String,
 	/** Leave this file out of the central directory. **/
 	?hidden:Bool,
+	/** The uncompressed size to put in the headers, if it should differ from the length of `content`. **/
+	?fileSize:Int,
 }
 
 private typedef ZipOptions = {
@@ -170,6 +172,62 @@ class TestZipFile extends TestBase {
 		assertThrows(zip.verifyLocalHeaders, "unexpected data before a.txt");
 	}
 
+	public function testReadTo() {
+		// letters from a fixed pseudo-random sequence, which do not compress well, so that the compressed data spans several chunks too
+		var seed = 1;
+		var random = new StringBuf();
+		for (_ in 0...200000) {
+			seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF;
+			random.addChar("a".code + (seed >> 16) % 26);
+		}
+		var path = writeZip("readto.zip", [
+			{name: "stored.txt", content: "stored content", method: 0},
+			{name: "deflated.txt", content: [for (_ in 0...1000) "deflated content"].join("\n"), method: 8},
+			{name: "random-stored.txt", content: random.toString(), method: 0},
+			{name: "random-deflated.txt", content: random.toString(), method: 8},
+			{name: "empty-stored.txt", content: "", method: 0},
+			{name: "empty-deflated.txt", content: "", method: 8},
+			{name: "dir/", content: ""},
+		]);
+		var zip = ZipFile.open(path);
+		for (chunkSize in [1, 7, 1000, 1 << 16, 1 << 20])
+			for (e in zip.entries)
+				assertEquals(zip.read(e).toHex(), readTo(zip, e, chunkSize).toHex());
+		assertEquals(random.toString(), readTo(zip, zip.entries.filter(e -> e.fileName == "random-deflated.txt").first()).toString());
+		// readTo does not change the entries
+		for (e in zip.entries)
+			assertEquals(null, e.data);
+	}
+
+	public function testReadToInvalidData() {
+		var content = [for (_ in 0...1000) "deflated content"].join("\n");
+		for (fileSize in [content.length - 1, content.length + 1, 0x7FFFFFFF]) {
+			var zip = ZipFile.open(writeZip('size$fileSize.zip', [{name: "a.txt", content: content, method: 8, fileSize: fileSize}]));
+			var entry = zip.entries.first();
+			// read allocates `fileSize` bytes up front, which it cannot do for the largest size
+			if (fileSize != 0x7FFFFFFF)
+				assertThrows(() -> zip.read(entry), "Invalid compressed data");
+			for (chunkSize in [7, 1 << 16])
+				assertThrows(() -> readTo(zip, entry, chunkSize), "Invalid compressed data");
+		}
+
+		// a deflate block of the reserved type 3
+		var path = writeZip("corrupt.zip", [{name: "a.txt", content: content, method: 8}]);
+		var bytes = File.getBytes(path);
+		bytes.set(30 + "a.txt".length, 0xFF);
+		File.saveBytes(path, bytes);
+		var zip = ZipFile.open(path);
+		assertThrows(() -> zip.read(zip.entries.first()));
+		assertThrows(() -> readTo(zip, zip.entries.first()));
+	}
+
+	public function testReadToEntryOfAnotherZip() {
+		var a = ZipFile.open(writeZip("a.zip", [{name: "a.txt", content: "aaa"}]));
+		var b = ZipFile.open(writeZip("b.zip", [{name: "a.txt", content: "bbb"}]));
+		assertEquals("bbb", readTo(b, b.entries.first()).toString());
+		assertThrows(() -> readTo(b, a.entries.first()), "is not in");
+	}
+
 	public function testReadEntryOfAnotherZip() {
 		var a = ZipFile.open(writeZip("a.zip", [{name: "a.txt", content: "aaa"}]));
 		var b = ZipFile.open(writeZip("b.zip", [{name: "a.txt", content: "bbb"}]));
@@ -205,6 +263,15 @@ class TestZipFile extends TestBase {
 		assertThrows(() -> Data.checkDisallowedFiles(zip.entries), ".git");
 	}
 
+	static function readTo(zip:ZipFile, entry:Entry, ?chunkSize:Int):Bytes {
+		var output = new BytesOutput();
+		if (chunkSize == null)
+			zip.readTo(entry, output);
+		else
+			zip.readTo(entry, output, chunkSize);
+		return output.getBytes();
+	}
+
 	function read(zip:ZipFile, name:String):String {
 		for (e in zip.entries)
 			if (e.fileName == name)
@@ -226,6 +293,7 @@ class TestZipFile extends TestBase {
 			assertEquals(e.fileSize, a.fileSize);
 			assertEquals(e.fileTime.getTime(), a.fileTime.getTime());
 			assertEquals(Reader.unzip(e).toHex(), zip.read(a).toHex());
+			assertEquals(Reader.unzip(e).toHex(), readTo(zip, a).toHex());
 		}
 	}
 
@@ -276,6 +344,7 @@ class TestZipFile extends TestBase {
 				haxe.zip.Tools.compress(entry, 9);
 				entry.data;
 			} else content;
+			var fileSize = file.fileSize != null ? file.fileSize : content.length;
 			var offset = out.length;
 			var localName = file.localName != null ? file.localName : file.name;
 
@@ -287,7 +356,7 @@ class TestZipFile extends TestBase {
 			out.writeUInt16(dosDate);
 			out.writeInt32(descriptor > 0 ? 0 : crc);
 			out.writeInt32(descriptor > 0 ? 0 : data.length);
-			out.writeInt32(descriptor > 0 ? 0 : content.length);
+			out.writeInt32(descriptor > 0 ? 0 : fileSize);
 			out.writeUInt16(localName.length);
 			out.writeUInt16(0); // extra field length
 			out.writeString(localName);
@@ -297,7 +366,7 @@ class TestZipFile extends TestBase {
 			if (descriptor > 0) {
 				out.writeInt32(crc);
 				out.writeInt32(data.length);
-				out.writeInt32(content.length);
+				out.writeInt32(fileSize);
 			}
 
 			if (file.hidden == true)
@@ -312,7 +381,7 @@ class TestZipFile extends TestBase {
 			central.writeUInt16(dosDate);
 			central.writeInt32(crc);
 			central.writeInt32(data.length);
-			central.writeInt32(content.length);
+			central.writeInt32(fileSize);
 			central.writeUInt16(file.name.length);
 			central.writeUInt16(0); // extra field length
 			central.writeUInt16(0); // comment length

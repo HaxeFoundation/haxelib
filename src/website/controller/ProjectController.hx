@@ -5,6 +5,7 @@ import haxe.Json;
 import haxelib.SemVer;
 import ufront.MVC;
 import website.api.ProjectApi;
+import website.result.StreamResult;
 import highlighter.Highlighter;
 import haxe.ds.Option;
 import markdown.AST;
@@ -95,12 +96,14 @@ class ProjectController extends Controller {
 
 	// TODO: write some tests...
 	@:route("/$projectName/$semver/raw-files/*")
-	public function downloadFile( projectName:String, semver:String, rest:Array<String> ) {
+	public function downloadFile( projectName:String, semver:String, rest:Array<String> ):ActionResult {
 		var filename = rest[ rest.length-1 ];
 		var filePath = rest.join("/");
-		switch projectApi.readBytesFromZip( projectName, semver, filePath, true ).sure() {
-			case Some(bytes):
+		switch projectApi.readFileFromZip( projectName, semver, filePath, true ).sure() {
+			case Some(Content(bytes)):
 				return new BytesResult( bytes, null, filename );
+			case Some(Large(size, writeTo)):
+				return new StreamResult( writeTo, size, null, filename );
 			case None:
 				throw HttpError.pageNotFound();
 		}
