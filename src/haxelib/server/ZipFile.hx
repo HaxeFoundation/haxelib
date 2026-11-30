@@ -2,7 +2,9 @@ package haxelib.server;
 
 import haxe.io.Bytes;
 import haxe.zip.Entry;
+import haxe.io.Output;
 import haxe.zip.Reader;
+import haxe.zip.Uncompress;
 import sys.io.File;
 import sys.io.FileInput;
 import sys.io.FileSeek;
@@ -12,7 +14,7 @@ import sys.io.FileSeek;
 
 	`haxe.zip.Reader.readZip` reads the data of every entry into memory.
 	`ZipFile` only reads the central directory, the index at the end of a zip file, when it is opened.
-	The data of an entry is read from disk, and uncompressed, only when `read` is called for that entry.
+	The data of an entry is read from disk, and uncompressed, only when `read` or `readTo` is called for that entry.
 
 	It accepts the same flags and compression methods as `haxe.zip.Reader`.
 	Zip64 archives, multi-disk archives, and zip files of 2GB or larger are not supported.
@@ -84,6 +86,70 @@ class ZipFile {
 				data: data,
 				crc32: entry.crc32,
 			});
+		});
+	}
+
+	/**
+		Reads and uncompresses the content of `entry`, which must be one of `entries`, and writes it to `output`.
+
+		Unlike `read`, it works in chunks of `chunkSize` bytes, and never holds the whole content in memory.
+		If the data turns out to be invalid, it throws after writing part of the content to `output`.
+	**/
+	public function readTo(entry:Entry, output:Output, chunkSize = 1 << 16):Void {
+		if (!localHeaderOffsets.exists(entry))
+			throw 'Entry ${entry.fileName} is not in $path';
+		withInput(function(input) {
+			var dataOffset = readLocalHeader(input, entry, localHeaderOffsets.get(entry)).dataOffset;
+			input.seek(dataOffset, SeekBegin);
+			var remaining = entry.dataSize;
+			if (!entry.compressed) {
+				var buffer = Bytes.alloc(chunkSize);
+				while (remaining > 0) {
+					var length = remaining < chunkSize ? remaining : chunkSize;
+					input.readFullBytes(buffer, 0, length);
+					output.writeFullBytes(buffer, 0, length);
+					remaining -= length;
+				}
+				return null;
+			}
+			// the same as `read`, which does not check the compressed data of an empty entry
+			if (entry.fileSize == 0)
+				return null;
+
+			var inflater = new Uncompress(-15);
+			var invalid = 'Invalid compressed data for ${entry.fileName}';
+			try {
+				inflater.setFlushMode(SYNC);
+				var src = Bytes.alloc(0);
+				var srcPos = 0;
+				var dst = Bytes.alloc(chunkSize);
+				var written = 0;
+				while (true) {
+					if (srcPos == src.length && remaining > 0) {
+						// `execute` uncompresses `src` up to its end, so it has to be exactly the data read
+						src = input.read(remaining < chunkSize ? remaining : chunkSize);
+						srcPos = 0;
+						remaining -= src.length;
+					}
+					var result = inflater.execute(src, srcPos, dst, 0);
+					srcPos += result.read;
+					written += result.write;
+					if (written > entry.fileSize)
+						throw invalid;
+					output.writeFullBytes(dst, 0, result.write);
+					if (result.done)
+						break;
+					if (result.read == 0 && result.write == 0)
+						throw invalid;
+				}
+				if (srcPos != src.length || remaining != 0 || written != entry.fileSize)
+					throw invalid;
+			} catch (e:Dynamic) {
+				inflater.close();
+				#if neko neko.Lib.rethrow(e); #else throw e; #end
+			}
+			inflater.close();
+			return null;
 		});
 	}
 
