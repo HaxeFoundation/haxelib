@@ -224,8 +224,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
 
           resources {
             requests = {
-              cpu    = "50m"
-              memory = "50Mi"
+              cpu = "50m"
+              # Measured over 5 days (30 Nov - 5 Dec 2026): max 9Mi.
+              memory = "16Mi"
+            }
+            limits = {
+              # If s3fs is killed, the mount breaks for the main container, so keep the limit generous.
+              memory = "256Mi"
             }
           }
 

@@ -65,11 +65,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
 
           resources {
             requests = {
-              cpu    = "50m"
-              memory = each.key == "prod" ? "768Mi" : "200Mi"
+              cpu = "50m"
+              # Measured over 5 days (30 Nov - 5 Dec 2026):
+              # prod p50 103Mi / p99 221Mi / max 513Mi, dev p99 152Mi / max 292Mi.
+              memory = each.key == "prod" ? "256Mi" : "200Mi"
             }
             limits = {
-              memory = "1.5Gi"
+              memory = "768Mi"
             }
           }
 
@@ -230,8 +232,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
 
           resources {
             requests = {
-              cpu    = "50m"
-              memory = "50Mi"
+              cpu = "50m"
+              # Measured over 5 days (30 Nov - 5 Dec 2026): max 9Mi.
+              memory = "16Mi"
+            }
+            limits = {
+              # If s3fs is killed, the mount breaks for the main container, so keep the limit generous.
+              memory = "256Mi"
             }
           }
 
