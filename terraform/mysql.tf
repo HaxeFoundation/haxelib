@@ -102,15 +102,15 @@ resource "helm_release" "haxelib-mysql-57" {
           expire_logs_days=1
           pid-file=/opt/bitnami/mysql/tmp/mysqld.pid
           log-error=/opt/bitnami/mysql/logs/mysqld.log
-          character-set-server=UTF8
-          collation-server=utf8_general_ci
+          character-set-server=utf8mb4
+          collation-server=utf8mb4_general_ci
           gtid-mode=ON
           enforce_gtid_consistency=ON
 
           [client]
           port=3306
           socket=/opt/bitnami/mysql/tmp/mysql.sock
-          default-character-set=UTF8
+          default-character-set=utf8mb4
           plugin_dir=/opt/bitnami/mysql/lib/plugin
 
           [manager]
