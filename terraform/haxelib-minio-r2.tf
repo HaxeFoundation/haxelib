@@ -13,7 +13,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-minio-r2" {
   }
 
   spec {
-    replicas = 1
+    # each replica just has its own cache, they don't share state
+    replicas = 2
 
     selector {
       match_labels = {
@@ -31,6 +32,18 @@ resource "kubernetes_deployment_v1" "do-haxelib-minio-r2" {
       }
 
       spec {
+        topology_spread_constraint {
+          max_skew           = 1
+          topology_key       = "kubernetes.io/hostname"
+          when_unsatisfiable = "DoNotSchedule"
+          node_taints_policy = "Honor"
+          label_selector {
+            match_labels = {
+              "app.kubernetes.io/instance" = "haxelib-minio-r2"
+            }
+          }
+        }
+
         container {
           image = "docker.io/bitnamilegacy/minio:2022.1.28"
           name  = "minio"
@@ -129,6 +142,21 @@ resource "kubernetes_deployment_v1" "do-haxelib-minio-r2" {
             size_limit = "100Gi"
           }
         }
+      }
+    }
+  }
+}
+
+resource "kubernetes_pod_disruption_budget_v1" "do-haxelib-minio-r2" {
+  metadata {
+    name = "haxelib-minio-r2"
+  }
+  spec {
+    min_available = 1
+    selector {
+      match_labels = {
+        "app.kubernetes.io/name"     = "minio"
+        "app.kubernetes.io/instance" = "haxelib-minio-r2"
       }
     }
   }
