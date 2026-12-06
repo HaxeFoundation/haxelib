@@ -101,6 +101,11 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
           }
 
           env {
+            name  = "HAXELIB_READONLY"
+            value = tostring(each.value.readonly)
+          }
+
+          env {
             name  = "HAXELIB_CDN"
             value = each.value.HAXELIB_CDN
           }

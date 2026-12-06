@@ -117,6 +117,7 @@ class Repo implements SiteApi {
 	}
 
 	public function register( name : String, pass : String, mail : String, fullname : String ) : Void {
+		SiteDb.assertWritable();
 		if( name.length < 3 )
 			throw "User name must be at least 3 characters";
 		if( !Data.alphanum.match(name) )
@@ -165,6 +166,7 @@ class Repo implements SiteApi {
 	}
 
 	public function getSubmitId() : String {
+		SiteDb.assertWritable();
 		return Std.string(Std.random(100000000));
 	}
 
@@ -190,6 +192,7 @@ class Repo implements SiteApi {
 	}
 
 	public function processSubmit( id : String, user : String, pass : String ) : String {
+		SiteDb.assertWritable();
 		neko.Web.logMessage("processSubmit " + id);
 		var tmpFile = Path.join([TMP_DIR_NAME, Std.parseInt(id)+".tmp"]);
 		return FileStorage.instance.readFile(
@@ -425,6 +428,8 @@ class Repo implements SiteApi {
 	}
 
 	public function postInstall( project : String, version : String ) {
+		if (SiteDb.READ_ONLY)
+			return; // skip silently instead of failing
 		var p = Project.manager.select($name == project);
 		if( p == null )
 			throw "No such Project : " + project;
