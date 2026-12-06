@@ -102,6 +102,9 @@ resource "helm_release" "haxelib-mysql-57" {
           expire_logs_days=1
           pid-file=/opt/bitnami/mysql/tmp/mysqld.pid
           log-error=/opt/bitnami/mysql/logs/mysqld.log
+          # Log errors and warnings only.
+          # Notes are mostly 1. "Aborted connection" lines, from neko's mysql driver closing without COM_QUIT and 2. from the TCP customLivenessProbe.
+          log_error_verbosity=2
           character-set-server=utf8mb4
           collation-server=utf8mb4_general_ci
           gtid-mode=ON
