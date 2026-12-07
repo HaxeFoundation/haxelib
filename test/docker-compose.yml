@@ -49,16 +49,15 @@ services:
     volumes:
       - s3:/data/haxelib
   dbHost:
-    image: mysql:5.7.36
-    platform: linux/amd64 # the image is only available for amd64
+    image: mariadb:12.3.4 # the same version as production (terraform/mariadb.tf)
     ports:
       - "3306:3306"
     environment:
       - TZ=UTC
-      - MYSQL_ALLOW_EMPTY_PASSWORD=yes
-      - MYSQL_DATABASE=haxelib
-      - MYSQL_USER=dbUser
-      - MYSQL_PASSWORD=dbPass
+      - MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes
+      - MARIADB_DATABASE=haxelib
+      - MARIADB_USER=dbUser
+      - MARIADB_PASSWORD=dbPass
     volumes:
       - database:/var/lib/mysql
       # Scripts/dumps (*.sh, *.sql, *.sql.gz) in this directory are imported on the first start, i.e. when the database volume is empty.
@@ -70,13 +69,17 @@ services:
       - source: mysql-cnf
         target: /etc/mysql/conf.d/haxelib.cnf
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
 configs:
   mysql-cnf:
     # Production dumps contain rows larger than the default max_allowed_packet of the server (4M) and the client (16M).
     content: |
       [mysqld]
       max_allowed_packet=64M
+      # The same charset settings as production (terraform/mariadb.tf).
+      character_set_server=utf8mb4
+      collation_server=utf8mb4_general_ci
+      character_set_collations=utf8mb4=utf8mb4_general_ci
       [mysql]
       max_allowed_packet=64M
 volumes:

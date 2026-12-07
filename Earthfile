@@ -15,21 +15,6 @@ devcontainer-library-scripts:
     RUN curl -fsSLO --retry 3 https://raw.githubusercontent.com/microsoft/vscode-dev-containers/main/script-library/docker-debian.sh
     SAVE ARTIFACT --keep-ts *.sh AS LOCAL .devcontainer/library-scripts/
 
-# https://github.com/docker-library/mysql/blob/master/8.0/Dockerfile.debian
-mysql.gpg:
-    FROM alpine:3.22
-    RUN apk add gnupg
-    WORKDIR /tmp
-    RUN set -eux; \
-        key='BCA4 3417 C3B4 85DD 128E C6D4 B7B3 B788 A8D3 785C'; \
-        export GNUPGHOME="$(mktemp -d)"; \
-        gpg --batch --keyserver keyserver.ubuntu.com --recv-keys "$key"; \
-        mkdir -p /etc/apt/keyrings; \
-        gpg --batch --export "$key" > mysql.gpg; \
-        gpgconf --kill all; \
-        rm -rf "$GNUPGHOME"
-    SAVE ARTIFACT mysql.gpg AS LOCAL .devcontainer/mysql.gpg
-
 neko:
     ARG FILENAME=neko_2022-07-19_master_81c4dce.tar.gz
     RUN haxeArch=$(case "$TARGETARCH" in \
@@ -83,9 +68,6 @@ devcontainer-base:
         # Clean up
         && apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/* /tmp/library-scripts/
 
-    # see +mysql-public-key
-    COPY .devcontainer/mysql.gpg /etc/apt/keyrings/mysql.gpg
-
     # Configure apt and install packages
     RUN set -ex; apt-get update \
         && apt-get install -y --no-install-recommends apt-utils dialog 2>&1 \
@@ -103,15 +85,9 @@ devcontainer-base:
             python3-pip \
             docker-ce \ # install docker engine for running +ci target
             mercurial \
+            mariadb-client \
         && add-apt-repository ppa:git-core/ppa \
         && apt-get install -y git \
-        # Install mysql-client (only available for amd64)
-        # https://github.com/docker-library/mysql/blob/master/5.7/Dockerfile.debian
-        && if [ "$TARGETARCH" = "amd64" ]; then \
-            echo 'deb [ signed-by=/etc/apt/keyrings/mysql.gpg ] http://repo.mysql.com/apt/ubuntu/ bionic mysql-5.7' > /etc/apt/sources.list.d/mysql.list \
-            && apt-get update \
-            && apt-get -y install mysql-client=5.7.*; \
-        fi \
         #
         # Clean up
         && apt-get autoremove -y \
@@ -406,7 +382,7 @@ haxelib-server-set-password:
 # NEW_PASS_MD5 is the md5 hex digest of the new password, e.g. `printf %s 'the password' | md5` (`md5sum` on Linux).
 # `--secret NEW_PASS_MD5` without a value reads it from the environment variable of the same name.
 # Port-forward the database first:
-#   kubectl port-forward svc/haxelib-mysql-57-primary 3306:3306
+#   kubectl port-forward svc/haxelib-mariadb-primary 3306:3306
 # then run one of:
 #   earthly --secret HAXELIB_DB_USER=$PRODUCTION_DB_USER --secret HAXELIB_DB_PASS=$PRODUCTION_DB_PASS --secret NEW_PASS_MD5=$NEW_PASS_MD5 +set-password --USER_NAME=someone
 #   earthly --secret HAXELIB_DB_USER=$PRODUCTION_DB_USER --secret HAXELIB_DB_PASS=$PRODUCTION_DB_PASS --secret NEW_PASS_MD5=$NEW_PASS_MD5 +set-password --USER_EMAIL=someone@example.com

@@ -12,14 +12,14 @@ runs:
         set -euo pipefail
         export KUBECONFIG="$GITHUB_WORKSPACE/terraform/kubeconfig_do"
 
-        # read-only user, see terraform/mysql-skeema.tf
-        PRODUCTION_DB_USER="$(kubectl get secret haxelib-mysql-57-skeema -o jsonpath='{.data.username}' | base64 -d)"
-        PRODUCTION_DB_PASS="$(kubectl get secret haxelib-mysql-57-skeema -o jsonpath='{.data.password}' | base64 -d)"
+        # read-only user, see terraform/mariadb-skeema.tf
+        PRODUCTION_DB_USER="$(kubectl get secret haxelib-mariadb-skeema -o jsonpath='{.data.username}' | base64 -d)"
+        PRODUCTION_DB_PASS="$(kubectl get secret haxelib-mariadb-skeema -o jsonpath='{.data.password}' | base64 -d)"
         echo "::add-mask::$PRODUCTION_DB_PASS"
         export PRODUCTION_DB_USER PRODUCTION_DB_PASS
 
-        log="$RUNNER_TEMP/mysql-port-forward.log"
-        kubectl port-forward svc/haxelib-mysql-57-primary 3306:3306 > "$log" 2>&1 &
+        log="$RUNNER_TEMP/mariadb-port-forward.log"
+        kubectl port-forward svc/haxelib-mariadb-primary 3306:3306 > "$log" 2>&1 &
         port_forward_pid=$!
         trap 'kill "$port_forward_pid"' EXIT
         for i in $(seq 30); do

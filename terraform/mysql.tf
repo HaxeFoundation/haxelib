@@ -168,7 +168,7 @@ resource "kubernetes_network_policy_v1" "haxelib-mysql-57" {
           }
         }
       }
-      # kubernetes_cron_job_v1.mysqldump (mysqldump.tf)
+      # kubernetes_cron_job_v1.mysqldump (mariadb-dump.tf)
       from {
         pod_selector {
           match_labels = {
