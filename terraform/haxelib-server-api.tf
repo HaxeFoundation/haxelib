@@ -47,7 +47,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
               pod_affinity_term {
                 label_selector {
                   match_labels = {
-                    "app.kubernetes.io/name" : "mysql"
+                    "app.kubernetes.io/name" : "mariadb"
+                    "app.kubernetes.io/instance" : "haxelib-mariadb"
                   }
                 }
                 topology_key = "kubernetes.io/hostname"
@@ -77,7 +78,7 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
 
           env {
             name  = "HAXELIB_DB_HOST"
-            value = "haxelib-mysql-57-primary"
+            value = "haxelib-mariadb-primary"
           }
           env {
             name  = "HAXELIB_DB_PORT"
@@ -95,8 +96,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-api" {
             name = "HAXELIB_DB_PASS"
             value_from {
               secret_key_ref {
-                name = data.kubernetes_secret_v1.haxelib-mysql-57.metadata[0].name
-                key  = "mysql-password"
+                name = kubernetes_secret_v1.haxelib-mariadb.metadata[0].name
+                key  = "password"
               }
             }
           }

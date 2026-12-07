@@ -341,11 +341,11 @@ resource "kubernetes_network_policy_v1" "haxelib-mariadb" {
           }
         }
       }
-      # kubernetes_cron_job_v1.mysqldump (mysqldump.tf)
+      # kubernetes_cron_job_v1.mariadb-dump (mariadb-dump.tf)
       from {
         pod_selector {
           match_labels = {
-            "app.kubernetes.io/name" = "mysqldump"
+            "app.kubernetes.io/name" = "mariadb-dump"
           }
         }
       }

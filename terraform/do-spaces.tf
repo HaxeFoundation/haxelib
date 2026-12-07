@@ -12,6 +12,8 @@ resource "digitalocean_spaces_bucket" "haxelib" {
   versioning {
     enabled = true
   }
+  # Dumps of the old MySQL 5.7 database. New dumps go to the haxelib-db-backup bucket.
+  # Remove the rule after they have all expired (Jan 2027).
   lifecycle_rule {
     enabled = true
     prefix  = "mysqldump/"
@@ -35,6 +37,14 @@ resource "digitalocean_spaces_bucket" "haxelib-db-backup" {
     prefix  = "mariadb-physicalbackup/"
     expiration {
       days = 14
+    }
+  }
+  # Daily dumps (mariadb-dump.tf).
+  lifecycle_rule {
+    enabled = true
+    prefix  = "mariadb-dump/"
+    expiration {
+      days = 30
     }
   }
 }
