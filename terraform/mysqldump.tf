@@ -10,6 +10,7 @@ resource "kubernetes_secret_v1" "mysqldump-config" {
       port = 3306
       user = "root"
       password = "${data.kubernetes_secret_v1.haxelib-mysql-57.data.mysql-root-password}"
+      default-character-set = utf8mb4
     EOF
   }
 }

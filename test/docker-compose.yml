@@ -10,6 +10,7 @@ services:
       - HAXELIB_DB_USER=dbUser
       - HAXELIB_DB_PASS=dbPass
       - HAXELIB_DB_NAME=haxelib
+      - HAXELIB_READONLY=${HAXELIB_READONLY:-false}
       - HAXELIB_S3BUCKET=haxelib
       - HAXELIB_S3BUCKET_ENDPOINT=http://s3:9000
       - HAXELIB_S3BUCKET_FORCE_PATH_STYLE=true

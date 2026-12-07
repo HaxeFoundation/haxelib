@@ -1,5 +1,5 @@
-default-character-set=utf8
-default-collation=utf8_general_ci
+default-character-set=utf8mb4
+default-collation=utf8mb4_general_ci
 generator=skeema:1.14.2-community
 
 # The production database is running on k8s (see ../terraform/).

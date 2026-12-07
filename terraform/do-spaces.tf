@@ -21,6 +21,45 @@ resource "digitalocean_spaces_bucket" "haxelib" {
   }
 }
 
+# Database backups, kept apart from the haxelib bucket, which is partly public (files/*) and served by a CDN.
+# Versioning is off, such that the lifecycle rules really delete the expired backups,
+# instead of keeping them as noncurrent versions.
+resource "digitalocean_spaces_bucket" "haxelib-db-backup" {
+  name   = "haxelib-db-backup-${random_string.do-haxelib-bucket-suffix.result}"
+  region = "fra1" # not in the cluster's region (lon1)
+  acl    = "private"
+  # Backups taken by mariadb-operator to recreate a broken replica (mariadb.tf).
+  # The operator already deletes them after 7 days (maxRetention), but only when it takes another one.
+  lifecycle_rule {
+    enabled = true
+    prefix  = "mariadb-physicalbackup/"
+    expiration {
+      days = 14
+    }
+  }
+}
+
+# A key that can only access the haxelib-db-backup bucket.
+# Creating it requires a DIGITALOCEAN_ACCESS_TOKEN that can manage Spaces keys.
+resource "digitalocean_spaces_key" "haxelib-db-backup" {
+  name = digitalocean_spaces_bucket.haxelib-db-backup.name
+  grant {
+    bucket     = digitalocean_spaces_bucket.haxelib-db-backup.name
+    permission = "readwrite"
+  }
+}
+
+resource "kubernetes_secret_v1" "haxelib-db-backup-spaces" {
+  metadata {
+    name = "haxelib-db-backup-spaces"
+  }
+
+  data = {
+    access-key-id     = digitalocean_spaces_key.haxelib-db-backup.access_key
+    secret-access-key = digitalocean_spaces_key.haxelib-db-backup.secret_key
+  }
+}
+
 resource "digitalocean_cdn" "haxelib" {
   origin = digitalocean_spaces_bucket.haxelib.bucket_domain_name
   ttl    = 86400 # 1 day

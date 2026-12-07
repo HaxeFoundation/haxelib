@@ -11,7 +11,7 @@ terraform {
     }
     digitalocean = {
       source  = "digitalocean/digitalocean"
-      version = "~> 2.20"
+      version = "~> 2.109"
     }
     github = {
       source  = "integrations/github"
@@ -19,7 +19,7 @@ terraform {
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "~> 2.11"
+      version = "~> 3.6"
     }
     helm = {
       source  = "hashicorp/helm"

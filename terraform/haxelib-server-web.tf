@@ -31,7 +31,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
         topology_spread_constraint {
           max_skew           = 1
           topology_key       = "kubernetes.io/hostname"
-          when_unsatisfiable = "ScheduleAnyway"
+          when_unsatisfiable = "DoNotSchedule"
+          node_taints_policy = "Honor"
           label_selector {
             match_labels = {
               "app.kubernetes.io/instance" = "haxelib-server-${each.key}"
@@ -65,11 +66,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
 
           resources {
             requests = {
-              cpu    = "50m"
-              memory = each.key == "prod" ? "768Mi" : "200Mi"
+              cpu = "50m"
+              # Measured over 5 days (30 Nov - 5 Dec 2026):
+              # prod p50 103Mi / p99 221Mi / max 513Mi, dev p99 152Mi / max 292Mi.
+              memory = each.key == "prod" ? "256Mi" : "200Mi"
             }
             limits = {
-              memory = "1.5Gi"
+              memory = "768Mi"
             }
           }
 
@@ -100,6 +103,11 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
           }
 
           env {
+            name  = "HAXELIB_READONLY"
+            value = tostring(each.value.readonly)
+          }
+
+          env {
             name  = "HAXELIB_CDN"
             value = each.value.HAXELIB_CDN
           }
@@ -114,7 +122,7 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
           }
           env {
             name  = "HAXELIB_S3BUCKET_MOUNTED_PATH"
-            value = "/var/haxelib-s3fs"
+            value = "/var/haxelib-s3fs/bucket"
           }
 
           env {
@@ -210,8 +218,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
         container {
           image = "haxe/s3fs:latest"
           name  = "s3fs"
+          # Mount the bucket in a subdirectory of the emptyDir, not on the emptyDir itself.
+          # kubelet periodically walks emptyDirs to measure their disk usage, skipping directories on other devices.
+          # With the bucket mounted on the emptyDir root, the walk went through the whole bucket,
+          # costing ~20k ListObjects (R2 Class A operations) per day per mount.
           command = [
-            "s3fs", each.value.HAXELIB_S3BUCKET, "/var/s3fs",
+            "sh", "-c", "mkdir -p \"$2\" && exec s3fs \"$@\"", "sh",
+            each.value.HAXELIB_S3BUCKET, "/var/s3fs/bucket",
             "-f",
             "-o", "url=${each.value.bucket_gateway_url}",
             "-o", "use_path_request_style",
@@ -225,8 +238,13 @@ resource "kubernetes_deployment_v1" "do-haxelib-server" {
 
           resources {
             requests = {
-              cpu    = "50m"
-              memory = "50Mi"
+              cpu = "50m"
+              # Measured over 5 days (30 Nov - 5 Dec 2026): max 9Mi.
+              memory = "16Mi"
+            }
+            limits = {
+              # If s3fs is killed, the mount breaks for the main container, so keep the limit generous.
+              memory = "256Mi"
             }
           }
 

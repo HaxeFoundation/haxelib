@@ -121,6 +121,18 @@ class SiteDb {
 	static var db : Connection;
 	//TODO: this whole configuration business is rather messy to say the least
 
+	/**
+		When the environment variable `HAXELIB_READONLY` is `true`, the server refuses all database writes.
+		Write operations should call `assertWritable()` to fail early with a friendly message.
+		The database session is also set to read-only such that any missed write fails instead of going through.
+	**/
+	static public final READ_ONLY:Bool = Sys.getEnv("HAXELIB_READONLY") == "true";
+
+	static public function assertWritable():Void {
+		if (READ_ONLY)
+			throw "The haxelib server is in read-only mode for maintenance. Please try again later.";
+	}
+
 	static public function init() {
 		db =
 			if (Sys.getEnv("HAXELIB_DB_HOST") != null)
@@ -139,6 +151,22 @@ class SiteDb {
 
 		Manager.cnx = db;
 		Manager.initialize();
+
+		if (READ_ONLY) {
+			switch (db.dbName()) {
+				case "MySQL":
+					db.request("SET SESSION TRANSACTION READ ONLY");
+					// Manager adds FOR UPDATE to its selects by default (set by `Manager.cnx = db` above),
+					// which MySQL/MariaDB refuse in a read-only transaction. Nothing is written, so no locking is needed.
+					Manager.lockMode = "";
+				case "SQLite":
+					db.request("PRAGMA query_only = ON");
+				case name:
+					throw 'Read-only mode is not supported for $name';
+			}
+			// tables cannot be created in read-only mode
+			return;
+		}
 
 		var managers:Array<Manager<Dynamic>> = [
 			User.manager,

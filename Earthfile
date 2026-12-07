@@ -395,6 +395,38 @@ haxelib-server-api:
     RUN haxe server_api.hxml
     SAVE ARTIFACT www/api/3.0/index.n AS LOCAL www/api/3.0/index.n
 
+haxelib-server-set-password:
+    FROM +haxelib-server-builder
+    COPY server_set_password.hxml .
+    COPY src src
+    RUN haxe server_set_password.hxml
+    SAVE ARTIFACT bin/set_password.n
+
+# Sets the password of a user, see src/haxelib/server/SetPassword.hx.
+# NEW_PASS_MD5 is the md5 hex digest of the new password, e.g. `printf %s 'the password' | md5` (`md5sum` on Linux).
+# `--secret NEW_PASS_MD5` without a value reads it from the environment variable of the same name.
+# Port-forward the database first:
+#   kubectl port-forward svc/haxelib-mysql-57-primary 3306:3306
+# then run one of:
+#   earthly --secret HAXELIB_DB_USER=$PRODUCTION_DB_USER --secret HAXELIB_DB_PASS=$PRODUCTION_DB_PASS --secret NEW_PASS_MD5=$NEW_PASS_MD5 +set-password --USER_NAME=someone
+#   earthly --secret HAXELIB_DB_USER=$PRODUCTION_DB_USER --secret HAXELIB_DB_PASS=$PRODUCTION_DB_PASS --secret NEW_PASS_MD5=$NEW_PASS_MD5 +set-password --USER_EMAIL=someone@example.com
+# It prints the user and their projects, and asks for confirmation before writing.
+set-password:
+    FROM +argon2-ndll
+    COPY +argon2-ndll/argon2.ndll /usr/local/lib/neko/
+    COPY +haxelib-server-set-password/set_password.n .
+    # host.docker.internal points to the localhost of the host
+    ARG HAXELIB_DB_HOST=host.docker.internal
+    ARG HAXELIB_DB_PORT=3306
+    ARG HAXELIB_DB_NAME=haxelib
+    ARG USER_NAME=
+    ARG USER_EMAIL=
+    RUN --interactive \
+        --secret HAXELIB_DB_USER=+secrets/HAXELIB_DB_USER \
+        --secret HAXELIB_DB_PASS=+secrets/HAXELIB_DB_PASS \
+        --secret NEW_PASS_MD5=+secrets/NEW_PASS_MD5 \
+        neko set_password.n
+
 haxelib-server-www-js:
     FROM +devcontainer-base
     RUN curl -fsSLO --retry 3 https://stackpath.bootstrapcdn.com/twitter-bootstrap/2.3.1/js/bootstrap.min.js

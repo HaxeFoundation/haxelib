@@ -63,6 +63,7 @@ class Server {
 		var bytes = 0;
 		neko.Web.parseMultipart(function(p,fileName) {
 			if( p == "file" ) {
+				SiteDb.assertWritable();
 				sid = Std.parseInt(fileName);
 				tmpFilePath = Path.join([TMP_DIR, tmpFileName = sid+".tmp"]);
 				FileSystem.createDirectory(Path.directory(tmpFilePath));

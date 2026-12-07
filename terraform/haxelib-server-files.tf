@@ -31,7 +31,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-files" {
         topology_spread_constraint {
           max_skew           = 1
           topology_key       = "kubernetes.io/hostname"
-          when_unsatisfiable = "ScheduleAnyway"
+          when_unsatisfiable = "DoNotSchedule"
+          node_taints_policy = "Honor"
           label_selector {
             match_labels = {
               "app.kubernetes.io/instance" = "haxelib-server-${each.key}-files"
@@ -82,6 +83,11 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-files" {
                 key  = "mysql-password"
               }
             }
+          }
+
+          env {
+            name  = "HAXELIB_READONLY"
+            value = tostring(each.value.readonly)
           }
 
           env {
