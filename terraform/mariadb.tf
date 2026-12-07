@@ -20,6 +20,18 @@ locals {
   }
 }
 
+# The operator's image, for spec.replication.initContainer below, which requires one.
+# Reading it from the operator keeps it in step with the operator's upgrades (and updateStrategy.autoUpdateDataPlane),
+# instead of reverting the image the operator sets on every apply.
+data "kubernetes_resource" "mariadb-operator" {
+  api_version = "apps/v1"
+  kind        = "Deployment"
+  metadata {
+    name      = "mariadb-operator"
+    namespace = "mariadb-operator"
+  }
+}
+
 resource "random_password" "haxelib-mariadb-root-password" {
   length  = 32
   special = false
@@ -101,7 +113,19 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
         # With only one replica, there is nothing to wait for when it is down.
         # Commit asynchronously right away, instead of stalling every write for semiSyncAckTimeout (10s).
         semiSyncWaitNoSlave = false
-        # The sidecar the operator uses to manage the instance. The resources are initial estimates, not measured yet.
+        # The init container that writes the replication config before mariadb starts.
+        # It exits within a second, too quickly to be measured by Prometheus. It is the same binary as the agent,
+        # so it gets the same resources. Init container requests don't add to the pod's, which are the larger sum of
+        # the mariadb and agent containers.
+        initContainer = {
+          image = data.kubernetes_resource.mariadb-operator.object.spec.template.spec.containers[0].image
+          resources = {
+            requests = { cpu = "10m", memory = "32Mi" }
+            limits   = { memory = "128Mi" }
+          }
+        }
+        # The sidecar the operator uses to manage the instance.
+        # Measured (Dec 7 2026, first 3h of production load): memory ~21Mi peak; CPU ~2m.
         agent = {
           resources = {
             requests = { cpu = "10m", memory = "32Mi" }
@@ -118,6 +142,7 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
 
       # Based on haxelib-mysql-57 (Nov 30 - Dec 6 2026), which has the same 128M buffer pool:
       # memory ~450Mi steady, 897Mi peak; CPU p99 ~0.11 cores.
+      # Measured on the primary (Dec 7 2026, first 3h of production load): memory ~400Mi flat; CPU 50-155m (5m average).
       # No CPU limit, to avoid throttling.
       resources = {
         requests = { cpu = "100m", memory = "640Mi" }
@@ -161,7 +186,7 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
       metrics = {
         enabled = true
         exporter = {
-          # Initial estimates, not measured yet.
+          # Measured (Dec 7 2026, first 3h of production load): memory ~14Mi peak; CPU ~5m.
           resources = {
             requests = { cpu = "10m", memory = "32Mi" }
             limits   = { memory = "128Mi" }
