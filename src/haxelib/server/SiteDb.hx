@@ -156,6 +156,9 @@ class SiteDb {
 			switch (db.dbName()) {
 				case "MySQL":
 					db.request("SET SESSION TRANSACTION READ ONLY");
+					// Manager adds FOR UPDATE to its selects by default (set by `Manager.cnx = db` above),
+					// which MySQL/MariaDB refuse in a read-only transaction. Nothing is written, so no locking is needed.
+					Manager.lockMode = "";
 				case "SQLite":
 					db.request("PRAGMA query_only = ON");
 				case name:
