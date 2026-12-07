@@ -11,7 +11,7 @@ terraform {
     }
     digitalocean = {
       source  = "digitalocean/digitalocean"
-      version = "~> 2.20"
+      version = "~> 2.109"
     }
     github = {
       source  = "integrations/github"
