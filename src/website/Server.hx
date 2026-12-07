@@ -50,7 +50,12 @@ class Server {
 		var wasUpload = handleHaxelibUpload();
 		if ( wasUpload==false ) {
 			SiteDb.init();
-			ufApp.executeRequest();
+			try {
+				ufApp.executeRequest();
+			} catch( e ) {
+				SiteDb.cleanup();
+				throw e;
+			}
 			SiteDb.cleanup();
 		}
 	}
