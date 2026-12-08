@@ -13,12 +13,18 @@ resource "digitalocean_spaces_bucket" "haxelib" {
     enabled = true
   }
   # Dumps of the old MySQL 5.7 database. New dumps go to the haxelib-db-backup bucket.
-  # Remove the rule after they have all expired (Jan 2027).
+  # Remove the rule after they have all expired (Jan 2027) and no noncurrent versions are left
+  # (aws s3api list-object-versions --prefix mysqldump/).
   lifecycle_rule {
     enabled = true
     prefix  = "mysqldump/"
     expiration {
       days = 30
+    }
+    # The bucket is versioned, so expiration only hides a dump (adds a delete marker).
+    # This deletes the hidden versions.
+    noncurrent_version_expiration {
+      days = 1
     }
   }
 }
