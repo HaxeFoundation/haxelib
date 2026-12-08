@@ -65,14 +65,6 @@ resource "kubernetes_secret_v1" "do-haxelib-minio-s3fs-config" {
   }
 }
 
-# kubectl create secret generic rds-mysql-haxelib --from-literal=user=FIXME --from-literal=password=FIXME
-data "kubernetes_secret_v1" "do-rds-mysql-haxelib" {
-  metadata {
-    name = "rds-mysql-haxelib"
-  }
-}
-
-
 resource "kubernetes_config_map_v1" "haxelib-rclone-config" {
   metadata {
     name = "haxelib-rclone-config"

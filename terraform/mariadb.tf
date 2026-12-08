@@ -1,4 +1,4 @@
-# The MariaDB cluster that replaces haxelib-mysql-57 (mysql.tf).
+# The MariaDB cluster that replaced haxelib-mysql-57, a MySQL 5.7 server (removed Dec 2026).
 #
 # It is managed by mariadb-operator, which is installed in the cluster by
 # https://github.com/HaxeFoundation/haxe-terraform (do-k8s-mariadb-operator.tf), together with its CRDs.
@@ -157,7 +157,7 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
         resizeInUseVolumes = true
       }
 
-      # Keep the settings of haxelib-mysql-57 where they matter:
+      # Keep the settings of the old haxelib-mysql-57 where they matter:
       # - utf8mb4_general_ci: the collation of the current tables (skeema/), and of new tables.
       #   MariaDB 11.5+ would default utf8mb4 to utf8mb4_uca1400_ai_ci, hence character_set_collations.
       # - max_allowed_packet: DBCacheItem rows are up to 16MB (mediumblob). A replica needs it as large as the largest event.
@@ -341,7 +341,7 @@ resource "kubernetes_manifest" "haxelib-mariadb-physicalbackup-template" {
   }
 }
 
-# Only the pods that use the database can connect to it. See also kubernetes_network_policy_v1.haxelib-mysql-57.
+# Only the pods that use the database can connect to it.
 # Not affected: kubelet probes (Cilium allows traffic from the local node), and `kubectl port-forward`.
 resource "kubernetes_network_policy_v1" "haxelib-mariadb" {
   metadata {
