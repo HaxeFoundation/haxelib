@@ -157,12 +157,18 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
         resizeInUseVolumes = true
       }
 
-      # Keep the settings of the old haxelib-mysql-57 where they matter:
-      # - utf8mb4_general_ci: the collation of the current tables (skeema/), and of new tables.
+      # Settings that matter:
+      # - utf8mb4_general_ci:
+      #   the collation of the current tables (see ./skeema/), and of new tables.
       #   MariaDB 11.5+ would default utf8mb4 to utf8mb4_uca1400_ai_ci, hence character_set_collations.
-      # - max_allowed_packet: DBCacheItem rows are up to 16MB (mediumblob). A replica needs it as large as the largest event.
-      # binlog_expire_logs_seconds: how long a replica can be down and still catch up from the binlog.
-      # After that, the operator recreates it from a physical backup (replica.recovery above).
+      # - max_allowed_packet:
+      #   DBCacheItem rows are up to 16MB (mediumblob). A replica needs it as large as the largest event.
+      # - binlog_expire_logs_seconds:
+      #   how long a replica can be down and still catch up from the binlog.
+      #   After that, the operator recreates it from a physical backup (replica.recovery above).
+      # - log_warnings=1:
+      #   the default (2) also logs an "Aborted connection" warning for every connection closed without
+      #   COM_QUIT, which neko's mysql driver does.
       myCnf = <<-EOT
         [mariadb]
         bind-address=*
@@ -174,6 +180,7 @@ resource "kubernetes_manifest" "haxelib-mariadb" {
         collation_server=utf8mb4_general_ci
         character_set_collations=utf8mb4=utf8mb4_general_ci
         binlog_expire_logs_seconds=259200
+        log_warnings=1
       EOT
 
       # One pod per node.
