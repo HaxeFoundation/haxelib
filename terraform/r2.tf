@@ -66,8 +66,10 @@ resource "kubernetes_cron_job_v1" "copy-r2-to-do-spaces" {
           spec {
             container {
               name  = "rclone"
-              image = "rclone/rclone:1.61.1"
-              args  = ["copy", "--verbose", "r2:${local.r2.bucket}/files/3.0", "do:${digitalocean_spaces_bucket.haxelib.name}/files/3.0"]
+              image = "rclone/rclone:1.75.2"
+              # --no-update-modtime: when a file is identical but its modtime differs (happens when an identical zip is resubmitted),
+              # keep the old modtime in DO Spaces instead of updating it. New and changed files still get the modtime of the R2 file.
+              args = ["copy", "--verbose", "--no-update-modtime", "r2:${local.r2.bucket}/files/3.0", "do:${digitalocean_spaces_bucket.haxelib.name}/files/3.0"]
 
               volume_mount {
                 name       = "config"
