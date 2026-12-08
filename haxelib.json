@@ -11,6 +11,7 @@
 	"dependencies":{
 		"hx3compat": "",
 		"hx4compat": "",
+		"spdx-license-list": "",
 		"crypto": ""
 	}
 }

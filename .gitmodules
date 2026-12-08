@@ -10,3 +10,6 @@
 [submodule "crypto"]
 	path = crypto
 	url = https://github.com/HaxeFoundation/crypto
+[submodule "lib/spdx-license-list"]
+	path = lib/spdx-license-list
+	url = https://github.com/Frixuu/SpdxLicenseList
