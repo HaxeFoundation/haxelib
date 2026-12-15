@@ -28,6 +28,8 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-files" {
       }
 
       spec {
+        priority_class_name = each.value.priority_class_name
+
         topology_spread_constraint {
           max_skew           = 1
           topology_key       = "kubernetes.io/hostname"
@@ -169,7 +171,9 @@ resource "kubernetes_deployment_v1" "do-haxelib-server-files" {
 }
 
 resource "kubernetes_pod_disruption_budget_v1" "do-haxelib-server-files" {
-  for_each = local.haxelib_server.stage
+  # Only for stages with more than one replica. With a single replica, min_available = 1 allows no disruption at all:
+  # it blocks node drains, and the scheduler avoids preempting the pod, defeating its best-effort priority class.
+  for_each = { for k, v in local.haxelib_server.stage : k => v if v.replicas > 1 }
 
   metadata {
     name = "haxelib-server-${each.key}-files"

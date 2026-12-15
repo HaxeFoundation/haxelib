@@ -8,6 +8,8 @@ locals {
 
         replicas = 1
         readonly = false
+        # Preempted first when a node is full. The PriorityClass is defined in haxe-terraform (do-k8s.tf).
+        priority_class_name = "best-effort"
 
         bucket_gateway_url        = "http://${kubernetes_service_v1.do-haxelib-minio-r2.metadata[0].name}:9000"
         HAXELIB_CDN               = local.r2.domain_access
@@ -28,6 +30,8 @@ locals {
 
         replicas = 2
         readonly = false
+        # Default priority (0).
+        priority_class_name = null
 
         bucket_gateway_url        = "http://${kubernetes_service_v1.do-haxelib-minio-r2.metadata[0].name}:9000"
         HAXELIB_CDN               = local.r2.domain_access
