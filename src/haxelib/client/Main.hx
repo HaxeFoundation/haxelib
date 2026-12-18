@@ -29,6 +29,7 @@ import haxe.iterators.ArrayIterator;
 import sys.FileSystem;
 import sys.io.File;
 
+import haxelib.Data.forceSpdx;
 import haxelib.VersionData.VcsID;
 import haxelib.api.*;
 import haxelib.api.LibraryData.Version;
@@ -326,7 +327,7 @@ class Main {
 		Cli.print('Tags: ${inf.tags.join(", ")}');
 		Cli.print('Desc: ${inf.desc}');
 		Cli.print('Website: ${inf.website}');
-		Cli.print('License: ${inf.license}');
+		Cli.print('License: ${forceSpdx(inf.license)}'); // Example
 		Cli.print('Owner: ${inf.owner}');
 		Cli.print('Version: ${inf.getLatest()}');
 		Cli.print('Releases: ');

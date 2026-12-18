@@ -302,10 +302,10 @@ class TestData extends TestBase {
 
 		// Licence
 		assertEquals("BSD", Data.readData(getJsonInfos({license: 'BSD'}), NoCheck).license);
-		assertEquals("Unknown", Data.readData(getJsonInfos({license: null}), NoCheck).license);
-		assertEquals("Unknown", Data.readData(getJsonInfos({license: ''}), NoCheck).license);
+		assertEquals("NONE", Data.readData(getJsonInfos({license: null}), NoCheck).license);
+		assertEquals("NONE", Data.readData(getJsonInfos({license: ''}), NoCheck).license);
 		assertEquals("CustomLicence", Data.readData(getJsonInfos({license: 'CustomLicence'}), NoCheck).license);
-		assertEquals("Unknown", Data.readData(getJsonInfos(["license"]), NoCheck).license); // remove the field altogether
+		assertEquals("NONE", Data.readData(getJsonInfos(["license"]), NoCheck).license); // remove the field altogether
 
 		// Contibutors
 		assertEquals(0, Data.readData(getJsonInfos({contributors: []}), NoCheck).contributors.length);

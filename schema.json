@@ -15,8 +15,8 @@
 			"type": "string"
 		},
 		"license": {
-			"description": "Open source license under which the project is licensed",
-			"enum": ["GPL", "LGPL", "BSD", "Public", "MIT", "Apache"]
+			"description": "An OSI-approved open source license under which the project is licensed,\nin the form of a valid SPDX license expression.",
+			"type": "string"
 		},
 		"version": { "$ref": "#/definitions/semver" },
 		"classPath": {

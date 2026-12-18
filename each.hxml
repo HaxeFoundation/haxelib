@@ -2,3 +2,4 @@
 -cp hx3compat/std
 -cp hx4compat/std
 -cp crypto/src
+-cp lib/spdx-license-list/src

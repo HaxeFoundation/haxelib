@@ -179,6 +179,7 @@ run.n:
     COPY .git .git
     COPY src src
     COPY hx3compat hx3compat
+    COPY lib/spdx-license-list lib/spdx-license-list
     COPY client.hxml each.hxml haxelib.json .
     RUN haxe client.hxml
     SAVE ARTIFACT run.n AS LOCAL run.n
@@ -188,6 +189,7 @@ haxelib-binary:
     COPY .git .git
     COPY src src
     COPY hx3compat hx3compat
+    COPY lib/spdx-license-list lib/spdx-license-list
     COPY client_cpp.hxml each.hxml haxelib.json .
     RUN haxe client_cpp.hxml
     SAVE ARTIFACT haxelib AS LOCAL haxelib
@@ -325,6 +327,7 @@ haxelib-server-builder:
     WORKDIR /workspace
     COPY lib/record-macros lib/record-macros
     COPY lib/argon2 lib/argon2
+    COPY lib/spdx-license-list lib/spdx-license-list
     COPY --chown=$USER_UID:$USER_GID +haxelib-deps/haxelib_global haxelib_global
     # haxelib from haxe 3.4 is case-sensitive
     RUN mv haxelib_global/pbkdf2 haxelib_global/PBKDF2
@@ -542,6 +545,7 @@ ci-tests:
     FROM +devcontainer
     COPY hx3compat hx3compat
     COPY lib/record-macros lib/record-macros
+    COPY lib/spdx-license-list lib/spdx-license-list
     COPY lib/argon2 lib/argon2
     COPY +argon2-ndll/argon2.ndll argon2.ndll
     COPY src src

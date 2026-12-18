@@ -31,6 +31,8 @@ import haxe.zip.Entry;
 import haxe.Json;
 import haxelib.Validator;
 import haxelib.VersionData;
+import spdx.Expression;
+import spdx.ExpressionTools;
 
 using StringTools;
 using Lambda;
@@ -144,7 +146,10 @@ typedef Infos = {
 	var name : ProjectName;
 	@:optional var url : String;
 	@:optional var description : String;
-	var license : License;
+	@:requires('License must not be empty' => _ != null && StringTools.trim(_).length > 0)
+	@:requires('License expression must not be surrounded by whitespace' => StringTools.trim(_) == _)
+	@:requires('License expression must be under 50 characters' => _.length <= 50)
+	var license : String;
 	var version : SemVer;
 	@:optional var classPath : String;
 	var releasenote : String;
@@ -184,7 +189,7 @@ typedef DefineDocumentation = {
 }
 
 /** An abstract enum representing the different Licenses a project can have. **/
-#if haxe4 enum #else @:enum #end abstract License(String) to String {
+enum abstract LegacyLicense(String) to String {
 	var Gpl = 'GPL';
 	var Lgpl = 'LGPL';
 	var Mit = 'MIT';
@@ -192,7 +197,14 @@ typedef DefineDocumentation = {
 	var Public = 'Public';
 	var Apache = 'Apache';
 	@:disallowed
-	var Unknown = 'Unknown';
+	var Unknown = 'NONE';
+}
+
+@:deprecated typedef License = LegacyLicense;
+
+private enum LicenseValidationResult {
+	Valid;
+	Invalid(reason: String);
 }
 
 typedef HaxelibFileEntry = {
@@ -380,6 +392,66 @@ class Data {
 	}
 
 	/**
+		If given input exactly matches a "legacy" license name,
+		returns an equivalent, SPDX-compatible one.
+		Otherwise returns the input unchanged.
+	**/
+	public static function forceSpdx(old: String): String {
+		return switch old {
+			case LegacyLicense.Apache:
+				"LicenseRef-Haxelib-Legacy-Apache";
+			case LegacyLicense.Bsd:
+				"LicenseRef-Haxelib-Legacy-BSD";
+			case LegacyLicense.Gpl:
+				"LicenseRef-Haxelib-Legacy-GPL";
+			case LegacyLicense.Lgpl:
+				"LicenseRef-Haxelib-Legacy-LGPL";
+			case LegacyLicense.Public:
+				"LicenseRef-Haxelib-Legacy-Public";
+			default:
+				old;
+		};
+	}
+
+	static function validateIsLicenseAcceptable(expr: Expression): LicenseValidationResult {
+		return switch expr {
+			case Simple(Listed(license, _)):
+				if (!license.isOsiApproved) return Invalid('${license.id} is not an OSI approved license');
+				if (license.isDeprecated) return Invalid('${license.id} is a deprecated identifier');
+				Valid;
+			case Simple(Custom(null, "Haxelib-Legacy-Apache")):
+				Valid;
+			case Simple(Custom(null, "Haxelib-Legacy-BSD")):
+				Valid;
+			case Simple(Custom(null, "Haxelib-Legacy-GPL")):
+				Valid;
+			case Simple(Custom(null, "Haxelib-Legacy-LGPL")):
+				Valid;
+			case Simple(Custom(null, "Haxelib-Legacy-Public")):
+				Valid;
+			case Simple(Custom(_, _)):
+				Invalid("custom licenses are not supported");
+			case Simple(None):
+				throw "license cannot contain special identifier NONE";
+			case Simple(NoAssertion):
+				throw "license cannot contain special identifier NOASSERTION";
+			case Or(left, right):
+				switch [validateIsLicenseAcceptable(left), validateIsLicenseAcceptable(right)] {
+					case [Invalid(reasonA), Invalid(reasonB)]: Invalid('$reasonA; $reasonB');
+					case [_, _]: Valid; 
+				};
+			case And(left, right):
+				switch [validateIsLicenseAcceptable(left), validateIsLicenseAcceptable(right)] {
+					case [Valid, Valid]: Valid;
+					case [Invalid(reason), _]: Invalid(reason);
+					case [_, Invalid(reason)]: Invalid(reason); 
+				};
+			case With(licenseExpr, _):
+				validateIsLicenseAcceptable(Expression.Simple(licenseExpr));
+		};
+	}
+
+	/**
 		Extracts project information from `jsondata`, validating it according to `check`.
 
 		`defaultName` is the project name to use if it is empty when the check value allows it.
@@ -405,6 +477,17 @@ class Data {
 
 		if (check >= CheckLevel.CheckData) {
 			Validator.validate(doc);
+			final license = forceSpdx(doc.license);
+			switch ExpressionTools.parse(license) {
+				case null:
+					throw '"$license" is not a valid license expression';
+				case expr:
+					switch validateIsLicenseAcceptable(expr) {
+						case Invalid(reason):
+							throw '"$license" cannot be used as license: $reason';
+						case _:
+					}
+			}
 		} else {
 			if (doc.name.validate() != None)
 				doc.name = defaultName;

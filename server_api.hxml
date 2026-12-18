@@ -6,5 +6,6 @@
 -lib argon2
 -cp hx3compat/std
 -cp hx4compat/std
+-cp lib/spdx-license-list/src
 -dce no
 -D haxelib-api

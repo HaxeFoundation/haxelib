@@ -1,2 +1,3 @@
 -p src
+-cp lib/spdx-license-list/src
 --run Package

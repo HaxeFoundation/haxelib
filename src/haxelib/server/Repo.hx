@@ -80,7 +80,7 @@ class Repo implements SiteApi {
 			owner : p.ownerObj.name,
 			contributors : [for (d in Developer.manager.search( $project==p.id)) {name: d.userObj.name, fullname: d.userObj.fullname}],
 			website : p.website,
-			license : p.license,
+			license : p.license, // TODO: Is there a downstream API consumer that depends on this being an enum?
 			downloads : totalDownloads,
 			tags : Tag.manager.search($project == p.id).map(function(t) return t.tag),
 		};
@@ -256,7 +256,7 @@ class Repo implements SiteApi {
 					p.name = infos.name;
 					p.description = infos.description;
 					p.website = infos.url;
-					p.license = infos.license;
+					p.license = infos.license; // FUTURE: reject legacy licenses when uploading new libs
 					p.ownerObj = u;
 					p.insert();
 					for( u in devs ) {
